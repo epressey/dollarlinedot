@@ -1,0 +1,161 @@
+{
+    "definition": {
+        "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+        "contentVersion": "1.0.0.0",
+        "triggers": {
+            "HTTP": {
+                "recurrence": {
+                    "interval": 3,
+                    "frequency": "Month"
+                },
+                "evaluatedRecurrence": {
+                    "interval": 3,
+                    "frequency": "Month"
+                },
+                "type": "Http",
+                "inputs": {
+                    "uri": "https://graph.microsoft.com/v1.0/sites/{ your site ID }/drive/root:/{ your file name }",
+                    "method": "GET",
+                    "authentication": {
+                        "type": "ManagedServiceIdentity",
+                        "audience": "https://graph.microsoft.com"
+                    }
+                }
+            }
+        },
+        "actions": {
+            "HTTP_1": {
+                "runAfter": {},
+                "type": "Http",
+                "inputs": {
+                    "uri": "@triggerBody()?['@microsoft.graph.downloadUrl']",
+                    "method": "GET",
+                    "authentication": {
+                        "type": "ManagedServiceIdentity",
+                        "audience": "https://graph.microsoft.com"
+                    }
+                },
+                "runtimeConfiguration": {
+                    "contentTransfer": {
+                        "transferMode": "Chunked"
+                    }
+                }
+            },
+            "Compose": {
+                "runAfter": {
+                    "HTTP_1": [
+                        "Succeeded"
+                    ]
+                },
+                "type": "Compose",
+                "inputs": "@base64ToString(outputs('HTTP_1')?['body']?['$content'])"
+            },
+            "Compose_1": {
+                "runAfter": {
+                    "Compose": [
+                        "Succeeded"
+                    ]
+                },
+                "type": "Compose",
+                "inputs": "@split(outputs('Compose'), decodeUriComponent('%0D%0A'))"
+            },
+            "Compose_2": {
+                "runAfter": {
+                    "Compose_1": [
+                        "Succeeded"
+                    ]
+                },
+                "type": "Compose",
+                "inputs": {
+                    "First Name": "@{split(outputs('Compose_1')[1], ',')[0]}",
+                    "Last Name": "@{split(outputs('Compose_1')[1], ',')[1]}",
+                    "Job Title": "@{split(outputs('Compose_1')[1], ',')[2]}",
+                    "City/town": "@{split(outputs('Compose_1')[1], ',')[3]}",
+                    "Country": "@{split(outputs('Compose_1')[1], ',')[4]}",
+                    "Office": "@{split(outputs('Compose_1')[1], ',')[5]}"
+                }
+            },
+            "Parse_JSON": {
+                "runAfter": {
+                    "Compose_2": [
+                        "Succeeded"
+                    ]
+                },
+                "type": "ParseJson",
+                "inputs": {
+                    "content": "@outputs('Compose_2')",
+                    "schema": {
+                        "type": "object",
+                        "properties": {
+                            "First Name": {
+                                "type": "string"
+                            },
+                            "Last Name": {
+                                "type": "string"
+                            },
+                            "Job Title": {
+                                "type": "string"
+                            },
+                            "City/town": {
+                                "type": "string"
+                            },
+                            "Country": {
+                                "type": "string"
+                            },
+                            "Office": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            },
+            "HTTP_2": {
+                "runAfter": {
+                    "Parse_JSON": [
+                        "Succeeded"
+                    ]
+                },
+                "type": "Http",
+                "inputs": {
+                    "uri": "https://graph.microsoft.com/v1.0/users",
+                    "method": "POST",
+                    "headers": {
+                        "Content-type": "application/json"
+                    },
+                    "body": {
+                        "accountEnabled": false,
+                        "displayName": "@{body('Parse_JSON')?['First Name']} @{body('Parse_JSON')?['Last Name']}",
+                        "mailNickname": "@{body('Parse_JSON')?['First Name']}.@{body('Parse_JSON')?['Last Name']}",
+                        "userPrincipalName": "@{body('Parse_JSON')?['First Name']}.@{body('Parse_JSON')?['Last Name']}@validdomainname",
+                        "passwordProfile": {
+                            "forceChangePasswordNextSignIn": true,
+                            "password": " { randomly generated password } "
+                        }
+                    },
+                    "authentication": {
+                        "type": "ManagedServiceIdentity",
+                        "audience": "https://graph.microsoft.com"
+                    }
+                },
+                "runtimeConfiguration": {
+                    "contentTransfer": {
+                        "transferMode": "Chunked"
+                    }
+                }
+            }
+        },
+        "outputs": {},
+        "parameters": {
+            "$connections": {
+                "type": "Object",
+                "defaultValue": {}
+            }
+        }
+    },
+    "parameters": {
+        "$connections": {
+            "type": "Object",
+            "value": {}
+        }
+    }
+}
