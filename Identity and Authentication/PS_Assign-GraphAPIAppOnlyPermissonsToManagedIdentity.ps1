@@ -1,7 +1,7 @@
 Connect-MgGraph #get connected to Graph, which starts device flow authentication in cloud shell
 
 #get identity object details
-$managedIdentityServicePrincipal = Get-MgServicePrincipal -Filter "displayName eq '{name of Managed Identity}'" #search with displayName of your enterprise app associated with your Logic App to find the service principal for the managed identity
+$managedIdentityServicePrincipal = Get-MgServicePrincipal -Filter "displayName eq '{name of Managed Identity}'" #search with displayName of your enterprise app associated with your Azure resource to find the service principal for the managed identity
 $graphServicePrincipal = Get-MgServicePrincipal -Filter "appId eq '00000003-0000-0000-c000-000000000000'" #we need the Graph service principal details for our tenant, the appID for Graph is the same across every tenant; so we can filter for it
 
 #create an array with each of the permissions we want to add - you can, and should, scope these permissions narrower than we are here for production environments
